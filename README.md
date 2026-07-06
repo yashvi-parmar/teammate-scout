@@ -2,20 +2,19 @@
 
 ## Notes
 - Built with Claude!
-- Have omitted the data + prep_data.py from the repo
+- Have omitted the data + prep_data.py from the repo for now
 
 A scouting tool for national-team players, built for short international camps where
 you share the floor with teammates you've barely practiced with. Everything is a real
 count from the play-by-play — no ratings, no percentile abstractions.
 
 The demo runs on **Spain's men's team**, which has the deepest sample in this FIBA
-dataset (724 tracked shots; ~13 players with a full individual sample). To rebuild for
-any country, change `TEAM` in `prep_data.py` and rerun.
+dataset (724 tracked shots; ~13 players with a full individual sample).
 
 ## Views
 **Roster overview** — the whole roster at a glance: games, tracked shots, core
 averages, shot lean, and a *data-depth* flag (Full / Partial / Minimal / None). On a
-camp roster full of new players this is where the scouting gaps show — you see instantly
+camp roster full of new players this is where the scouting gaps show, you see instantly
 who you have real intel on and who's a blank slate.
 
 **Player card** (per teammate):
