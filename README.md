@@ -1,5 +1,9 @@
 # Teammate Scout — FIBA (demo on Spain)
 
+## Notes
+- Built with Claude!
+- Have omitted the data + prep_data.py from the repo
+
 A scouting tool for national-team players, built for short international camps where
 you share the floor with teammates you've barely practiced with. Everything is a real
 count from the play-by-play — no ratings, no percentile abstractions.
@@ -58,5 +62,3 @@ to box-score averages with a clear "brand-new teammate" banner instead of breaki
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
-
-- Built with Claude! 
