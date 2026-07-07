@@ -1,11 +1,10 @@
-
 import json
 import numpy as np
 import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 
-st.set_page_config(page_title="Teammate Scout", layout="wide",
+st.set_page_config(page_title="Teammate Scout — Canada", layout="wide",
                    initial_sidebar_state="expanded")
 
 INK="#0C0F14"; PANEL="#141922"; PANEL2="#1B222D"; LINE="#28313D"
@@ -39,8 +38,13 @@ h1,h2,h3,h4,p,span,div,label {{ color:{TEXT}; }}
 
 @st.cache_data
 def load():
+    import os
+    if not os.path.exists("data/players.csv"):
+        return None, None
     return pd.read_csv("data/players.csv"), pd.read_csv("data/shots.csv")
 players, shots = load()
+if players is None:
+    st.stop()
 TEAM = players["team"].mode().iloc[0]
 
 ZONES=[("rim","At the rim"),("paint","Paint (non-RA)"),("mid","Mid-range"),
@@ -90,10 +94,7 @@ def chips(d, unit=""):
 with st.sidebar:
     st.markdown(f'<div class="kick">{TEAM} (men) · demo</div>', unsafe_allow_html=True)
     st.markdown("### Teammate Scout")
-    st.markdown('<div class="subtle">Every number is a real count from the play-by-play — '
-                'no ratings, no estimates.</div>', unsafe_allow_html=True)
-    st.divider()
-    view=st.radio("view",["Roster overview","Player card"],label_visibility="collapsed")
+    st.markdown('<div class="subtle">Learn more about your teammates!</div>', unsafe_allow_html=True)
     st.divider()
     # selector lists everyone, best-sampled first, so new / low-data players are reachable too
     order=players.sort_values(["shots_tracked","games","pts"],ascending=False)
@@ -101,49 +102,7 @@ with st.sidebar:
     sel=st.selectbox("Teammate", names, index=0)
     st.divider()
     st.caption(f"Demo dataset: {TEAM}'s men's team (deepest sample in the FIBA data). "
-               "Shot maps use the games with play-by-play; small samples are flagged.")
-
-TOTAL_GAMES = int(players["pbp_games"].max()) if "pbp_games" in players else 0
-
-
-# ROSTER OVERVIEW — triage the whole roster, see who you have data on
-def depth_label(s):
-    s = 0 if (s is None or (isinstance(s,float) and np.isnan(s))) else s
-    if s>=40: return "Full"
-    if s>=15: return "Partial"
-    if s>=1:  return "Minimal"
-    return "None — unseen"
-
-if view=="Roster overview":
-    st.markdown(f'<span class="big">{TEAM} — roster overview</span>', unsafe_allow_html=True)
-    st.markdown('<div class="subtle">Who you have real data on, and who is a blank slate. '
-                'On a camp roster full of new faces, this is where the gaps show.</div>',
-                unsafe_allow_html=True)
-    st.write("")
-    rows=[]
-    for _,p in players.sort_values(["shots_tracked","pts"],ascending=False).iterrows():
-        st_=p.get("shots_tracked"); st_=0 if (st_ is None or (isinstance(st_,float) and np.isnan(st_))) else int(st_)
-        lean="—"
-        if st_>0:
-            zz={l:(p.get(f"diet_{k}") or 0) for k,l in ZONES}
-            top=max(zz,key=zz.get); lean=f"{top} {zz[top]:.0f}%"
-        rows.append({"Player":p["name"],"Games":int(p["games"]),"Shots":st_,
-                     "PTS":p.get("pts"),"AST":p.get("ast"),"REB":p.get("reb"),
-                     "3P%":p.get("fg3pct"),"Shot lean":lean,"Data":depth_label(st_)})
-    df=pd.DataFrame(rows)
-    palette={"Full":MADE,"Partial":GOLD,"Minimal":HOT,"None — unseen":DIM}
-    def color_depth(v): return f"color:{palette.get(v,TEXT)};font-weight:600;"
-    styled=(df.style.map(color_depth,subset=["Data"])
-              .format({"PTS":"{:.1f}","AST":"{:.1f}","REB":"{:.1f}","3P%":"{:.0f}"},na_rep="—"))
-    st.dataframe(styled,hide_index=True,use_container_width=True,height=520)
-    full=(df["Data"]=="Full").sum(); none=(df["Data"]=="None — unseen").sum()
-    st.markdown(f'<div class="leg"><span style="color:{MADE}">● Full</span>'
-                f'<span style="color:{GOLD}">● Partial</span>'
-                f'<span style="color:{HOT}">● Minimal</span>'
-                f'<span style="color:{DIM}">● None (unseen)</span></div>',unsafe_allow_html=True)
-    st.caption(f"{full} players with a full shot sample · {none} with none. "
-               "Open any player in the sidebar to see their card.")
-    st.stop()
+               "Shot maps use the games with play-by-play; small samples are flagged. The data itself is quite a small sample size! This tool is built for demo purposes.")
 
 r=players[players["name"]==sel].iloc[0]
 ps=shots[shots["name"]==sel]
@@ -165,8 +124,8 @@ for c,(k,l) in zip(cols,mets):
                f'<div class="l">{l}</div></div>', unsafe_allow_html=True)
 if n==0:
     st.warning("No tracked play-by-play for this player — box-score averages only. "
-               "On a real camp roster, this is what a brand-new teammate looks like: "
-               "you know the line, not the tendencies.")
+               "On a real camp roster, this is what a brand-new teammate looks like, and data from other professional leagues should be used!: "
+              )
 st.write("")
 
 # ============ 1. MAP (where they score, pocket, open floor) ============
@@ -255,8 +214,8 @@ with c1:
         if ab:
             st.markdown(f'<div class="subtle" style="margin-top:8px">Set up by:</div>{chips(ab)}',
                         unsafe_allow_html=True)
-        st.caption("Self-created = no assist on the make (iso / pull-off-the-dribble). "
-                   "Data can't split iso vs. pick-and-roll.")
+        st.caption("Self-created = no assist on the make. "
+                   "Data can't split iso vs. pick-and-roll vs. other action.")
 
 with c2:
     st.markdown('<div class="hd">Second chances on their misses</div>', unsafe_allow_html=True)
@@ -270,7 +229,7 @@ with c2:
                     f'({pct:.0f}%)</span>', unsafe_allow_html=True)
         rb=jload(V(r,"reb_by"))
         inside=f'<div class="subtle" style="margin-top:10px">Cleaned up by:</div>{chips(rb)}' if rb else \
-               '<div class="subtle" style="margin-top:10px">No offensive boards on his misses in the sample.</div>'
+               '<div class="subtle" style="margin-top:10px">No offensive boards on their  misses in the sample.</div>'
         st.markdown(inside+'</div>', unsafe_allow_html=True)
         st.caption("Where to crash: their misses that the offense recovered, and who recovered them.")
 st.write("")
@@ -376,28 +335,28 @@ with br_:
         f'<div class="card"><span class="subtle">Blocks are the only defensive event with a '
         f'location — placed at the shot they rejected. Steals and most fouls have none.</span>'
         f'<div style="margin-top:10px;font-size:14px">'
-        + (f'Rejections cluster {"at the rim — a back-line protector you can pressure in front of." if (blocs and sum(1 for p in blocs if p[1]<=70)>=max(1,len(blocs)//2)) else "away from the rim — he contests on closeouts more than he anchors." if blocs else "&mdash;"}'
+        + (f'Rejections cluster {"at the rim — a back-line protector you can pressure in front of." if (blocs and sum(1 for p in blocs if p[1]<=70)>=max(1,len(blocs)//2)) else "away from the rim — they contests on closeouts more than they anchors." if blocs else "&mdash;"}'
            if blocs else "Not a rim presence — keep your own man in front and don't expect help at the basket.")
         + '</div></div>', unsafe_allow_html=True)
 st.write("")
 
-# outcome sentences (what their defense produces), then the cover read (pretty generic, would require coaching input)
+# outcome sentences (what their defense produces), then the cover read
 if st_>0:
     dstl=(f"<b style='color:{TEAL}'>{ss} of {st_}</b> steals led straight to a score. " +
-          ("When he gambles and misses, be the safety behind him." if stl>=1.2
-           else "Picks his spots rather than gambling."))
+          ("When they gamble and miss, be the safety behind them." if stl>=1.2
+           else "Picks their spots rather than gambling."))
 else:
-    dstl=("Jumps passing lanes — be the safety when he gambles." if stl>=1.2
+    dstl=("Jumps passing lanes — be the safety when they gamble." if stl>=1.2
           else "Low steal rate — a contain-first defender who stays home.")
 if bt>0:
     dblk=(f"<b style='color:{TEAL}'>{brc} of {bt}</b> blocks stayed with your team. " +
           ("Protects the rim — you can pressure out top." if blk>=0.8
            else "Occasional rim help, not a primary protector."))
 else:
-    dblk=("Protects the rim — you can pressure and deny out top; he's your backline."
+    dblk=("Protects the rim — you can pressure and deny out top; they're your backline."
           if blk>=0.8 else "Not a shot-blocker — don't count on rim help behind you.")
-dpf=("Picks up fouls — help early so he doesn't have to reach, and watch foul trouble late."
-     if pf>=2.5 else "Keeps himself clean — low foul rate, unlikely to be in early trouble.")
+dpf=("Picks up fouls — help early so they doesn't have to reach, and watch foul trouble late."
+     if pf>=2.5 else "Keeps themself clean — low foul rate, unlikely to be in early trouble.")
 
 d1,d2,d3=st.columns(3)
 tile(d1, stl, "stl / game", "Ball pressure → offense", dstl, TEAL if stl>=1.2 else TEXT)
@@ -419,37 +378,37 @@ diet={l:(V(r,f"diet_{k}") or 0) for k,l in ZONES}
 
 if fg3a>=1.5 and fg3p<30:
     helps.append((f"Cold from three — {fg3p:.0f}% on {fg3a:.1f} a game",
-        "His defender will sag off. Keep spacing wide so his man can't clog your drive, "
+        "Their defender will sag off. Keep spacing wide so their  man can't clog your drive, "
         "and be ready — when help comes off you, you're the open shooter."))
 elif fg3a<0.7 and (V(r,'shots_tracked') or 0)>=15:
     helps.append(("Not a floor-spacer — barely shoots threes",
-        "His man will sit in the paint. You provide the spacing: take the outside looks so "
-        "he has room to operate, and cut behind the help he draws."))
+        "Their man will sit in the paint. You provide the spacing: take the outside looks so "
+        "they have room to operate, and cut behind the help they draw."))
 if ra>=8 and 100*rm/ra<50:
     helps.append((f"Struggles to finish inside — {100*rm/ra:.0f}% at the rim on {int(ra)}",
-        "Keep his driving lane clean and don't stand in the dunker spot — be the dump-off, "
-        "and crash for the putback when he's contested."))
+        "Keep their  driving lane clean and don't stand in the dunker spot — be the dump-off, "
+        "and crash for the putback when their  contested."))
 if att is not None and att<1.0 and tov>=1.5:
     helps.append((f"Loose with the ball — {tov:.1f} turnovers, {att:.1f} ast:to",
-        "Give him an early, easy outlet and get open on time. Don't make him force a tough "
-        "pass — show him a clean target before the defense loads up."))
+        "Give them an early, easy outlet and get open on time. Don't make them force a tough "
+        "pass — show them a clean target before the defense loads up."))
 if ftp is not None and ftp<65 and fta>=1.5:
     helps.append((f"Shaky from the line — {ftp:.0f}% on {fta:.1f} attempts",
-        "Late and close, you'd rather have the ball; expect him to avoid contact, so be the "
+        "Late and close, you'd rather have the ball; expect them to avoid contact, so be the "
         "one who draws the foul in the clutch."))
 if pf>=2.8:
     helps.append((f"Picks up fouls — {pf:.1f} a game",
-        "Help early so he doesn't have to reach, and be ready to switch onto his man when "
-        "he's carrying fouls or sitting."))
+        "Help early so they doesn't have to reach, and be ready to switch onto their man when "
+        "they're carrying fouls or sitting."))
 topz=max(diet,key=diet.get) if diet else None
 if topz and diet[topz]>=55 and (V(r,'shots_tracked') or 0)>=20:
-    helps.append((f"Predictable — {diet[topz]:.0f}% of his shots come from one spot ({topz.lower()})",
-        "Defenses load up there. Give him a second option: set a different screen or relocate "
-        "so he's not forced into the same look every time."))
+    helps.append((f"Predictable — {diet[topz]:.0f}% of their  shots come from one spot ({topz.lower()})",
+        "Defenses load up there. Give them a second option: set a different screen or relocate "
+        "so they're not forced into the same look every time."))
 
 if not helps:
     st.markdown('<div class="card"><span class="subtle">No obvious soft spots in the tracked '
-                'data — a clean complementary piece. Play your game and take what he creates.</span>'
+                'data — a clean complementary piece. Play your game and take what they create.</span>'
                 '</div>', unsafe_allow_html=True)
 else:
     for i in range(0,len(helps),2):
@@ -461,4 +420,4 @@ else:
                 unsafe_allow_html=True)
         st.write("")
 st.caption("Soft spots are read from the tracked data against typical benchmarks, then framed as "
-           "what a teammate can do about them. Thin samples mean tendencies, not verdicts.")
+           "what a teammate can do about them. ")
