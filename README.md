@@ -3,6 +3,7 @@
 ## Notes
 - Built with Claude!
 - Have omitted the data + prep_data.py from the repo for now
+- https://teammate-scout-btcryhrpir8ztsop8z2oae.streamlit.app/ 
 
 A scouting tool for national-team players, built for short international camps where
 you share the floor with teammates you've barely practiced with. Everything is a real
